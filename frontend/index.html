@@ -1,38 +1,118 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <title>Doc Upload</title>
+  <title>Document Upload & Entity Viewer</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+    }
+    input, button {
+      margin: 5px 0;
+      padding: 0.5rem;
+    }
+    .row {
+      margin: 10px 0;
+    }
+  </style>
 </head>
 <body>
-  <h2>Upload Document</h2>
+  <h2>1) Upload Document</h2>
   <input type="file" id="fileInput"/>
   <button onclick="uploadFile()">Upload</button>
 
-  <h2>Uploaded Docs</h2>
+  <h2>2) Uploaded Documents</h2>
   <ul id="docList"></ul>
 
-<script>
-async function uploadFile() {
-  const file = document.getElementById("fileInput").files[0];
-  let formData = new FormData();
-  formData.append("file", file);
+  <h2>3) View Entities</h2>
+  <ul id="entityList"></ul>
 
-  await fetch("http://127.0.0.1:8000/upload", { method: "POST", body: formData });
-  loadDocs();
-}
+  <script>
+    // Upload document
+    async function uploadFile() {
+      const file = document.getElementById("fileInput").files[0];
+      if (!file) {
+        alert("Please select a file!");
+        return;
+      }
+      let formData = new FormData();
+      formData.append("file", file);
 
-async function loadDocs() {
-  let res = await fetch("http://127.0.0.1:8000/documents");
-  let docs = await res.json();
-  document.getElementById("docList").innerHTML = "";
-  docs.forEach(d => {
-    let li = document.createElement("li");
-    li.innerHTML = `<a href="http://127.0.0.1:8000/documents/${d.id}" target="_blank">${d.filename}</a>`;
-    document.getElementById("docList").appendChild(li);
-  });
-}
+      try {
+        await fetch("http://127.0.0.1:8000/upload", {
+          method: "POST",
+          body: formData
+        });
+        alert("File uploaded successfully!");
+        loadDocs();
+      } catch (err) {
+        console.error(err);
+        alert("Upload failed.");
+      }
+    }
 
-loadDocs();
-</script>
+    // Load uploaded documents
+    async function loadDocs() {
+      try {
+        let res = await fetch("http://127.0.0.1:8000/documents");
+        let docs = await res.json();
+        const docList = document.getElementById("docList");
+        docList.innerHTML = "";
+
+        docs.forEach(d => {
+          const li = document.createElement("li");
+          li.innerHTML = `
+            ${d.filename} 
+            <button onclick="viewEntities('${d.id}')">Show Entities</button>
+            <button onclick="deleteDoc('${d.id}')">Delete</button>
+          `;
+          docList.appendChild(li);
+        });
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // View entities for a given document ID
+    async function viewEntities(id) {
+      if (!id) return;
+      try {
+        const res = await fetch(`http://127.0.0.1:8000/documents/${id}/entities`);
+        if (!res.ok) {
+          alert("No entities found for this document.");
+          return;
+        }
+        const data = await res.json();
+        const list = document.getElementById("entityList");
+        list.innerHTML = "";
+
+        if (data.length === 0) {
+          list.innerHTML = "<li>No entities found.</li>";
+        } else {
+          data.forEach(e => {
+            const li = document.createElement("li");
+            li.textContent = `${e.field} : ${e.value}`;
+            list.appendChild(li);
+          });
+        }
+      } catch (err) {
+        console.error(err);
+        alert("Failed to fetch entities.");
+      }
+    }
+
+
+    async function deleteDoc(id) {
+      try {
+        await fetch(`http://127.0.0.1:8000/documents/${id}`, { method: "DELETE" });
+        alert("Deleted successfully!");
+        loadDocs();
+      } catch (err) { console.error(err); alert("Delete failed."); }
+    }
+    
+
+    // Initial load
+    loadDocs();
+  </script>
 </body>
 </html>

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Doc Upload</title>
+</head>
+<body>
+  <h2>Upload Document</h2>
+  <input type="file" id="fileInput"/>
+  <button onclick="uploadFile()">Upload</button>
+
+  <h2>Uploaded Docs</h2>
+  <ul id="docList"></ul>
+
+<script>
+async function uploadFile() {
+  const file = document.getElementById("fileInput").files[0];
+  let formData = new FormData();
+  formData.append("file", file);
+
+  await fetch("http://127.0.0.1:8000/upload", { method: "POST", body: formData });
+  loadDocs();
+}
+
+async function loadDocs() {
+  let res = await fetch("http://127.0.0.1:8000/documents");
+  let docs = await res.json();
+  document.getElementById("docList").innerHTML = "";
+  docs.forEach(d => {
+    let li = document.createElement("li");
+    li.innerHTML = `<a href="http://127.0.0.1:8000/documents/${d.id}" target="_blank">${d.filename}</a>`;
+    document.getElementById("docList").appendChild(li);
+  });
+}
+
+loadDocs();
+</script>
+</body>
+</html>
